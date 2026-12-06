@@ -49,7 +49,7 @@ if __name__ == "__main__":
     if operating_system == "windows" or standalone:
         in_parallel = []
     else:
-        in_parallel = ["codegen_independent", "numpy", "cpp_standalone"]
+        in_parallel = ["codegen_independent", "numpy", "cython"]
 
     if operating_system in ["linux", "windows_nt"]:
         openmp = True
