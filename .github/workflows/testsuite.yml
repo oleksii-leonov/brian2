@@ -136,11 +136,15 @@ jobs:
 
       - name: Determine Cython cache dir
         id: cython-cache
+        if: ${{ ! matrix.standalone }}
         run: |
           cd  $GITHUB_WORKSPACE/.. # move out of the workspace to avoid direct import
           CACHE_DIR=$("$PYTHON_BINARY" -c 'from brian2.codegen.runtime.cython_rt.extension_manager import get_cython_cache_dir; print(get_cython_cache_dir())')
+          CACHE_ENV=$("$PYTHON_BINARY" -c 'import sys, Cython, numpy; np_ver = ".".join(numpy.__version__.split(".")[:2]); print(f"py{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}-cy{Cython.__version__}-np{np_ver}")')
           echo "Cython cache dir: $CACHE_DIR"
+          echo "Cython cache env: $CACHE_ENV"
           echo "cachedir=$CACHE_DIR" >> "$GITHUB_OUTPUT"
+          echo "envkey=$CACHE_ENV" >> "$GITHUB_OUTPUT"
         env:
           PYTHON_BINARY: ${{ steps.python.outputs.python-path }}
 
@@ -148,7 +152,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: ${{ ! matrix.standalone }}
         with:
-          key: cython-extensions-${{ matrix.os.image }}-${{ runner.arch }}-${{ matrix.python-version }}-32bit-${{ matrix.float_dtype_32 }}
+          key: cython-extensions-${{ matrix.os.image }}-${{ runner.arch }}-${{ steps.cython-cache.outputs.envkey }}-32bit-${{ matrix.float_dtype_32 }}-${{ hashFiles('brian2/codegen/runtime/cython_rt/**', 'brian2/codegen/generators/cython_generator.py', 'brian2/codegen/cpp_prefs.py', 'brian2/tests/__init__.py') }}
+          restore-keys: |
+            cython-extensions-${{ matrix.os.image }}-${{ runner.arch }}-${{ steps.cython-cache.outputs.envkey }}-32bit-${{ matrix.float_dtype_32 }}-
           path: ${{ steps.cython-cache.outputs.cachedir }}
 
       - name: Run Tests

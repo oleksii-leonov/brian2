@@ -311,9 +311,23 @@ def run(
     log_level = BrianLogger.console_handler.level
     BrianLogger.console_handler.setLevel(LOG_LEVELS["WARNING"])
 
-    # Switch off code optimization to get faster compilation times
-    prefs["codegen.cpp.extra_compile_args_gcc"].extend(["-w", "-O0"])
-    prefs["codegen.cpp.extra_compile_args_msvc"].extend(["/Od"])
+    # Switch off code optimization, debug symbols, and host-specific CPU
+    # flags for faster, portable compilation (e.g. shared CI caches)
+    prefs["codegen.cpp.extra_compile_args_gcc"] = [
+        flag
+        for flag in prefs["codegen.cpp.extra_compile_args_gcc"]
+        if flag not in ("-march=native", "-mcpu=native", "-mtune=native")
+    ]
+    for flag in ("-w", "-O0", "-g0"):
+        if flag not in prefs["codegen.cpp.extra_compile_args_gcc"]:
+            prefs["codegen.cpp.extra_compile_args_gcc"].append(flag)
+    prefs["codegen.cpp.extra_compile_args_msvc"] = [
+        flag
+        for flag in prefs["codegen.cpp.extra_compile_args_msvc"]
+        if not flag.startswith("/arch:")
+    ]
+    if "/Od" not in prefs["codegen.cpp.extra_compile_args_msvc"]:
+        prefs["codegen.cpp.extra_compile_args_msvc"].append("/Od")
 
     # Switch off unused object warning
     prefs["logging.warn_for_unused_objects"] = False
