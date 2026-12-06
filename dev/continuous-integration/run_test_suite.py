@@ -10,6 +10,7 @@ import multiprocessing
 # Prevent potential issues on multi-threaded execution
 multiprocessing.set_start_method("spawn", force=True)
 import os
+import subprocess
 import sys
 
 import numpy as np
@@ -33,6 +34,10 @@ if __name__ == "__main__":
     sphinx_dir = os.environ.get("SPHINX_DIR")
     src_dir = os.environ.get("SRCDIR")
     deprecation_error = os.environ.get("DEPRECATION_ERROR", "false").lower() in [
+        "yes",
+        "true",
+    ]
+    collect_coverage = os.environ.get("COLLECT_COVERAGE", "false").lower() in [
         "yes",
         "true",
     ]
@@ -62,22 +67,24 @@ if __name__ == "__main__":
     else:
         float_dtype = None
 
+    cov_config = None
     if deprecation_error:
         args = ["-W", "error::DeprecationWarning", "--tb=short"]
+    elif "GITHUB_WORKSPACE" in os.environ:
+        args = ["--durations=10"]  # print a list of the 10 slowest tests
+        if collect_coverage:
+            cov_config = os.path.join(os.environ["GITHUB_WORKSPACE"], ".coveragerc")
+            args.extend(
+                [
+                    "--cov",
+                    "--cov-append",
+                    "--cov-report=",
+                    "--cov-config",
+                    cov_config,
+                ]
+            )
     else:
-        # Use coverage and test time duration when running on GitHub
-        if "GITHUB_WORKSPACE" in os.environ:
-            args = [
-                "--durations=10",  # print a list of the 10 slowest tests
-                "--cov",
-                "--cov-append",
-                "--cov-report",
-                "xml",
-                "--cov-config",
-                os.path.join(os.environ["GITHUB_WORKSPACE"], ".coveragerc"),
-            ]
-        else:
-            args = []
+        args = []
 
     if standalone:
         result = brian2.test(
@@ -103,6 +110,16 @@ if __name__ == "__main__":
             test_GSL=True,
             sphinx_dir=sphinx_dir,
             additional_args=args,
+        )
+
+    if cov_config is not None:
+        subprocess.run(
+            [sys.executable, "-m", "coverage", "combine", f"--rcfile={cov_config}"],
+            check=False,
+        )
+        subprocess.run(
+            [sys.executable, "-m", "coverage", "xml", f"--rcfile={cov_config}"],
+            check=True,
         )
 
     if not result:
